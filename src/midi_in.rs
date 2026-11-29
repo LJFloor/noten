@@ -532,7 +532,7 @@ mod tests {
             hardware: hw,
             connected: false,
         };
-        assert!(should_connect(&src("CASIO USB-MIDI", true), None));
+        assert!(should_connect(&src("USB MIDI Keyboard", true), None));
         assert!(!should_connect(&src("Midi Through", true), None));
         assert!(!should_connect(&src("VMPK Output", false), None));
         assert!(should_connect(
@@ -540,7 +540,7 @@ mod tests {
             Some("VMPK Output")
         ));
         assert!(!should_connect(
-            &src("CASIO USB-MIDI", true),
+            &src("USB MIDI Keyboard", true),
             Some("VMPK Output")
         ));
     }

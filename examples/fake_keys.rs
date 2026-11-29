@@ -1,12 +1,14 @@
 //! A fake keyboard for tests: an ALSA sequencer client "Noten Fake Keys" that plays a
 //! fixed phrase with the sustain pedal into a running Noten.
 //!
-//! Its port is NO_EXPORT: only this client can make connections from it. That keeps
-//! other synths that auto-connect to new ports (qsynth does) from playing the phrase
-//! out loud. It connects to Noten's input itself, and refuses to send if anything
-//! else ends up subscribed.
+//! Its port is NO_EXPORT, so no other client can connect to it, and every event is
+//! addressed to Noten's port alone, never to subscribers. That keeps synths that
+//! auto-connect to new ports (qsynth does) from playing the phrase out loud.
 //!
-//! usage: fake_keys [--loop]
+//! usage: fake_keys [--demo] [--loop]
+//!   --demo   four bars of music (C, Am, F, G) instead of the test phrase; used for the
+//!            README screenshot
+//!   --loop   play it again and again
 
 use noten::ffi::alsa_seq::*;
 use noten::midi_in::{CLIENT_NAME, MidiMsg, encode};
@@ -91,14 +93,72 @@ fn phrase() -> Vec<(u64, MidiMsg)> {
     p
 }
 
+/// Four bars: left-hand arpeggios held by the pedal (changed each bar), a melody on top.
+fn demo() -> Vec<(u64, MidiMsg)> {
+    use MidiMsg::*;
+    const EIGHTH: u64 = 190;
+    const BAR: u64 = 8 * EIGHTH;
+    let arpeggios: [[u8; 8]; 4] = [
+        [48, 55, 60, 64, 67, 64, 60, 55], // C
+        [45, 52, 57, 60, 64, 60, 57, 52], // Am
+        [41, 48, 53, 57, 60, 57, 53, 48], // F
+        [43, 50, 55, 59, 62, 59, 55, 50], // G
+    ];
+    // (start, length) in eighths, key, velocity
+    let melody: [&[(u64, u64, u8, u8)]; 4] = [
+        &[(0, 4, 76, 96), (4, 2, 79, 88), (6, 2, 77, 80)],
+        &[(0, 4, 76, 100), (4, 4, 72, 84)],
+        &[(0, 3, 77, 98), (3, 1, 76, 70), (4, 4, 81, 110)],
+        &[(0, 2, 79, 92), (2, 2, 83, 96), (4, 4, 86, 118)],
+    ];
+
+    // (time in ms, order at equal times, message): note offs, then the pedal, then note ons.
+    let mut ev: Vec<(u64, u8, MidiMsg)> = Vec::new();
+    let pedal = |val| Control {
+        chan: 0,
+        num: 64,
+        val,
+    };
+    for bar in 0..4u64 {
+        let t0 = bar * BAR;
+        ev.push((t0, 1, pedal(0)));
+        ev.push((t0 + 30, 1, pedal(127)));
+        for (i, &key) in arpeggios[bar as usize].iter().enumerate() {
+            let t = t0 + i as u64 * EIGHTH;
+            let vel = 58 + (i as u8 % 4) * 8;
+            ev.push((t, 2, NoteOn { chan: 0, key, vel }));
+            ev.push((t + 150, 0, NoteOff { chan: 0, key }));
+        }
+        for &(start, len, key, vel) in melody[bar as usize] {
+            let t = t0 + start * EIGHTH;
+            ev.push((t, 2, NoteOn { chan: 0, key, vel }));
+            ev.push((t + len * EIGHTH - 25, 0, NoteOff { chan: 0, key }));
+        }
+    }
+    ev.push((4 * BAR, 1, pedal(0)));
+    ev.sort_by_key(|(t, order, _)| (*t, *order));
+
+    let mut last = 0;
+    ev.into_iter()
+        .map(|(t, _, msg)| {
+            let delay = t - last;
+            last = t;
+            (delay, msg)
+        })
+        .collect()
+}
+
 fn main() {
     let mut repeat = false;
+    let mut play_demo = false;
     for a in std::env::args().skip(1) {
         match a.as_str() {
             "--loop" => repeat = true,
-            _ => panic!("usage: fake_keys [--loop]"),
+            "--demo" => play_demo = true,
+            _ => panic!("usage: fake_keys [--demo] [--loop]"),
         }
     }
+    let events = if play_demo { demo() } else { phrase() };
 
     unsafe {
         let mut seq = std::ptr::null_mut();
@@ -127,7 +187,7 @@ fn main() {
         );
 
         loop {
-            for (delay, msg) in phrase() {
+            for &(delay, msg) in &events {
                 std::thread::sleep(Duration::from_millis(delay));
                 // Addressed to Noten's port only, never to subscribers.
                 let mut ev = encode(msg);

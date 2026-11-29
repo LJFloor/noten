@@ -65,21 +65,25 @@ fn main() {
     let port = args.port.clone().or(config.midi_port.clone());
     let font = args.soundfont.clone().unwrap_or(config.soundfont.clone());
 
-    let default_font = PathBuf::from(noten::synth::DEFAULT_SOUNDFONT);
+    let default_font = noten::synth::default_soundfont();
+    let fail = |e: String| -> ! {
+        eprintln!("noten: {e}");
+        if !default_font.is_file() {
+            eprintln!(
+                "noten: no General MIDI soundfont found; install one (Debian/Ubuntu: fluid-soundfont-gm, \
+                 Arch: soundfont-fluid, Fedora: fluid-soundfont-gm) or pass --soundfont PATH"
+            );
+        }
+        std::process::exit(1);
+    };
     let synth = match Synth::new(&font, !args.no_audio) {
         Ok(s) => s,
         // A soundfont that was moved or deleted: start with the default one.
         Err(e) if font != default_font && !font.is_file() => {
             eprintln!("noten: {e}; using {}", default_font.display());
-            Synth::new(&default_font, !args.no_audio).unwrap_or_else(|e| {
-                eprintln!("noten: {e}");
-                std::process::exit(1);
-            })
+            Synth::new(&default_font, !args.no_audio).unwrap_or_else(|e| fail(e))
         }
-        Err(e) => {
-            eprintln!("noten: {e}");
-            std::process::exit(1);
-        }
+        Err(e) => fail(e),
     };
     let synth = Arc::new(synth);
     if let Some((bank, program)) = config.instrument {

@@ -3,7 +3,7 @@
 # and the fake keyboard as its only input. Needs scripts/get-xvfb.sh once.
 #
 #   scripts/xs.sh start       Xvfb + Noten (debug build; extra args in $NOTEN_ARGS)
-#   scripts/xs.sh keys        play the fake keyboard's phrase once (examples/fake_keys.rs)
+#   scripts/xs.sh keys [--demo]  play the fake keyboard's phrase once (examples/fake_keys.rs)
 #   scripts/xs.sh x ARGS...   xdotool on :77, e.g. `x mousemove 600 300 key i`
 #   scripts/xs.sh shot NAME   screenshot to target/shots/NAME.png
 #   scripts/xs.sh stop        stop both and print Noten's log
@@ -33,7 +33,7 @@ case ${1:-} in
     # There is no window manager to give the window the keyboard.
     "$X/usr/bin/xdotool" search --name '^Noten$' windowfocus 2>/dev/null
     ;;
-  keys) "$BIN/examples/fake_keys" > "$OUT/fake.log" 2>&1 & ;;
+  keys) shift; "$BIN/examples/fake_keys" "$@" > "$OUT/fake.log" 2>&1 & ;;
   x) shift; "$X/usr/bin/xdotool" "$@" ;;
   shot)
     "$X/usr/bin/xwd" -root -silent > "$OUT/$2.xwd"

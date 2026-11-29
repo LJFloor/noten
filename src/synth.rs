@@ -118,7 +118,7 @@ impl Synth {
             let set_int = |k: &str, v: i32| fluid_settings_setint(settings, cstr(k).as_ptr(), v);
             let set_num = |k: &str, v: f64| fluid_settings_setnum(settings, cstr(k).as_ptr(), v);
 
-            // The values from the user's Qsynth.conf.
+            // qsynth's values: low-latency PipeWire output, reverb and chorus on, full gain.
             set_str("audio.driver", "pipewire");
             set_int("audio.period-size", 64);
             set_int("audio.periods", 2);
@@ -315,17 +315,44 @@ unsafe fn load(synth: *mut FluidSynth, path: &Path) -> Result<SoundFont, String>
     })
 }
 
-/// .sf2 files in the usual places, for the settings panel.
-pub fn find_soundfonts() -> Vec<PathBuf> {
+/// Where distributions put soundfonts (Debian/Ubuntu, Arch/Fedora), then the user's own.
+fn soundfont_dirs() -> Vec<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
-    let dirs = [
+    vec![
         PathBuf::from("/usr/share/sounds/sf2"),
         PathBuf::from("/usr/share/soundfonts"),
         PathBuf::from("/usr/local/share/soundfonts"),
         home.join(".local/share/soundfonts"),
         home.join(".soundfonts"),
         home.join("soundfonts"),
+    ]
+}
+
+/// The soundfont used when none is set: the system's General MIDI default if there is one
+/// (Debian/Ubuntu `default-GM.sf2`, Arch `default.sf2`), else FluidR3, else any found.
+pub fn default_soundfont() -> PathBuf {
+    let preferred = [
+        DEFAULT_SOUNDFONT,
+        "/usr/share/soundfonts/default.sf2",
+        "/usr/share/sounds/sf2/FluidR3_GM.sf2",
+        "/usr/share/soundfonts/FluidR3_GM.sf2",
+        "/usr/share/soundfonts/FluidR3_GM.sf3",
     ];
+    preferred
+        .iter()
+        .map(PathBuf::from)
+        .find(|p| p.is_file())
+        .or_else(|| find_soundfonts().into_iter().next())
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_SOUNDFONT))
+}
+
+/// .sf2/.sf3 files in the usual places, for the settings panel.
+pub fn find_soundfonts() -> Vec<PathBuf> {
+    find_soundfonts_in(&soundfont_dirs())
+}
+
+/// .sf2/.sf3 files in these folders, sorted, each real file once (a link to a listed file is left out).
+pub fn find_soundfonts_in(dirs: &[PathBuf]) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = dirs
         .iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
@@ -381,13 +408,20 @@ impl Drop for Synth {
 mod tests {
     use super::*;
 
-    fn synth() -> Synth {
-        Synth::new(Path::new(DEFAULT_SOUNDFONT), false).expect("synth")
+    /// A synth on the system's General MIDI soundfont, or `None` (the test is skipped)
+    /// on a machine without one.
+    fn synth() -> Option<Synth> {
+        let font = default_soundfont();
+        if !font.is_file() {
+            eprintln!("skipped: no General MIDI soundfont installed (e.g. fluid-soundfont-gm)");
+            return None;
+        }
+        Some(Synth::new(&font, false).expect("synth"))
     }
 
     #[test]
     fn lists_the_general_midi_presets() {
-        let s = synth();
+        let Some(s) = synth() else { return };
         let font = s.font();
         let bank0: Vec<_> = font.presets.iter().filter(|p| p.bank == 0).collect();
         assert_eq!(bank0.len(), 128, "a GM soundfont has 128 melodic programs");
@@ -401,16 +435,13 @@ mod tests {
 
     #[test]
     fn swaps_the_soundfont_and_keeps_playing() {
-        let small = Path::new("/usr/share/sounds/sf2/TimGM6mb.sf2");
-        if !small.is_file() {
-            return; // only on machines with that font
-        }
-        let s = synth();
+        let Some(s) = synth() else { return };
+        // Loading the same file again still swaps it for a new copy with a new id.
         let before = s.font();
-        s.load_soundfont(small).unwrap();
+        s.load_soundfont(&before.path).unwrap();
         let after = s.font();
         assert_ne!(before.id, after.id);
-        assert_eq!(after.path, small);
+        assert_eq!(after.path, before.path);
         assert!(after.presets.iter().filter(|p| p.bank == 0).count() >= 128);
         assert!(s.select(0, 0, 40));
         assert_eq!(s.program(0), Some((0, 40)));
@@ -423,21 +454,36 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_installed_soundfonts() {
-        let found = find_soundfonts();
-        assert!(
-            found.iter().any(|p| p.ends_with("FluidR3_GM.sf2")),
-            "{found:?}"
-        );
-        // default-GM.sf2 links to FluidR3_GM.sf2 here, so it isn't listed twice.
-        assert!(
-            !found.iter().any(|p| p.ends_with("default-GM.sf2")),
-            "{found:?}"
+    fn finds_soundfonts_once_each() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("target/test-fonts-{}", std::process::id()));
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(a.join("FluidR3_GM.sf2"), b"x").unwrap();
+        std::fs::write(a.join("notes.txt"), b"x").unwrap();
+        std::fs::write(b.join("Small.SF3"), b"x").unwrap();
+        // Like Debian's default-GM.sf2: a link to a font that's listed already.
+        std::os::unix::fs::symlink(a.join("FluidR3_GM.sf2"), a.join("default-GM.sf2")).unwrap();
+        // A link to a font outside the folders stays.
+        std::fs::write(dir.join("Elsewhere.sf2"), b"x").unwrap();
+        std::os::unix::fs::symlink(dir.join("Elsewhere.sf2"), b.join("Linked.sf2")).unwrap();
+
+        let found = find_soundfonts_in(&[a.clone(), b.clone(), dir.join("missing")]);
+        assert_eq!(
+            found,
+            vec![
+                a.join("FluidR3_GM.sf2"),
+                b.join("Linked.sf2"),
+                b.join("Small.SF3")
+            ]
         );
         assert!(same_file(
-            Path::new(DEFAULT_SOUNDFONT),
-            Path::new("/usr/share/sounds/sf2/FluidR3_GM.sf2")
+            &a.join("default-GM.sf2"),
+            &a.join("FluidR3_GM.sf2")
         ));
+        assert!(!same_file(&a.join("FluidR3_GM.sf2"), &b.join("Small.SF3")));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// The period in samples, by autocorrelation, of a stretch of sound (searched in 60..=1000 Hz).
@@ -454,7 +500,7 @@ mod tests {
 
     #[test]
     fn hitting_harder_does_not_change_the_pitch() {
-        let s = synth();
+        let Some(s) = synth() else { return };
         let mut periods = Vec::new();
         for vel in [30u8, 70, 127] {
             s.note_on(0, 57, vel); // A3, 220 Hz
@@ -476,7 +522,7 @@ mod tests {
 
     #[test]
     fn a_note_makes_sound_and_select_changes_the_program() {
-        let s = synth();
+        let Some(s) = synth() else { return };
         let (l, _) = s.render(4410);
         assert!(l.iter().all(|x| x.abs() < 1e-6), "silent before any note");
         s.note_on(0, 60, 100);

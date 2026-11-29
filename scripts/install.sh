@@ -21,7 +21,8 @@ if [ "${1:-}" = "--remove" ]; then
   exit 0
 fi
 
-"$HOME/.cargo/bin/cargo" build --release
+CARGO=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
+"$CARGO" build --release
 install -D -m 755 target/release/noten "$BIN"
 install -D -m 644 assets/noten.svg "$ICON"
 mkdir -p "$(dirname "$APP")"

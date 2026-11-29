@@ -1,5 +1,5 @@
 #!/bin/bash
-# Unpacks Xvfb, xwd and xdotool into .tools/xroot for the screenshot tests.
+# Unpacks Xvfb, xwd and xdotool into .tools/xroot for the screenshot tests (Debian/Ubuntu: apt-get).
 # Nothing is installed system-wide and no sudo is needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."

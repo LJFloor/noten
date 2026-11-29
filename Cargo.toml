@@ -3,6 +3,8 @@ name = "noten"
 version = "0.1.0"
 edition = "2024"
 description = "Plays a MIDI keyboard through FluidSynth and shows the notes as a piano roll"
+license = "MIT"
+repository = "https://github.com/LJFloor/noten"
 publish = false
 
 [dependencies]

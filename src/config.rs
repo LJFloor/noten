@@ -19,7 +19,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            soundfont: PathBuf::from(crate::synth::DEFAULT_SOUNDFONT),
+            soundfont: crate::synth::default_soundfont(),
             midi_port: None,
             key_low: 21,
             key_high: 108,
@@ -122,7 +122,7 @@ mod tests {
     fn round_trips() {
         let c = Config {
             soundfont: "/x/y.sf2".into(),
-            midi_port: Some("CASIO USB-MIDI".into()),
+            midi_port: Some("USB MIDI Keyboard".into()),
             key_low: 36,
             key_high: 96,
             speed: 300.0,
