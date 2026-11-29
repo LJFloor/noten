@@ -21,6 +21,10 @@ shows an amber warning while qsynth runs.
 target/release/noten
 ```
 
+To put Noten in the app menu (binary in `~/.local/bin`, launcher, icon), run
+`scripts/install.sh`. Run it again after changes to update the installed copy;
+`scripts/install.sh --remove` takes it out again.
+
 | Key | |
 |---|---|
 | I | instrument list |
