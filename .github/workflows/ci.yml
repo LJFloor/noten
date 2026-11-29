@@ -14,7 +14,7 @@ jobs:
   build:
     name: Check, test and build
     # The oldest Ubuntu with FluidSynth's PipeWire driver (2.3). Building on it keeps the
-    # binary's glibc need at 2.39, so it runs on Ubuntu 24.04, Debian 13, Fedora 40 and newer.
+    # binary's glibc need low (2.35 for v0.1.1), so it runs on any distro with FluidSynth 2.3+.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

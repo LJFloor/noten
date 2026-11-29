@@ -32,8 +32,8 @@ Noten shows an amber warning while qsynth runs.
 - To build: [Rust](https://rustup.rs) (stable). No `-dev` packages are needed.
 
 The [release binary](https://github.com/LJFloor/noten/releases/latest) runs on Ubuntu 24.04,
-Debian 13, Fedora 40, Arch, or newer: it needs glibc 2.39 and FluidSynth 2.3 or later
-(FluidSynth's PipeWire output first appeared in 2.3).
+Debian 13, Fedora 40, Arch, or newer: it needs FluidSynth 2.3 or later (its PipeWire output
+first appeared in 2.3) and glibc 2.35 or later.
 
 ## Build and run
 
