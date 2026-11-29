@@ -31,6 +31,10 @@ Noten shows an amber warning while qsynth runs.
   - Arch: `sudo pacman -S fluidsynth soundfont-fluid`
 - To build: [Rust](https://rustup.rs) (stable). No `-dev` packages are needed.
 
+The [release binary](https://github.com/LJFloor/noten/releases/latest) runs on Ubuntu 24.04,
+Debian 13, Fedora 40, Arch, or newer: it needs glibc 2.39 and FluidSynth 2.3 or later
+(FluidSynth's PipeWire output first appeared in 2.3).
+
 ## Build and run
 
 ```
