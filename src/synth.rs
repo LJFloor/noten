@@ -76,6 +76,23 @@ unsafe extern "C" fn drop_glib_message(
 ) {
 }
 
+/// Props for the audio stream: its own name and no `media.role`. WirePlumber saves a
+/// stream's volume by role before name, so FluidSynth's role "Music" shares one volume
+/// with every other music stream. FluidSynth has no setting for the name, but PipeWire
+/// reads `PIPEWIRE_PROPS` when it makes the stream.
+pub const STREAM_PROPS: &str = "{ node.name = Noten media.name = Noten application.name = Noten \
+                                application.id = noten media.role = null }";
+
+/// Sets `PIPEWIRE_PROPS` to [`STREAM_PROPS`], unless the user set it already.
+///
+/// # Safety
+/// Call it before any other thread starts: changing the environment is not thread-safe.
+pub unsafe fn name_audio_stream() {
+    if std::env::var_os("PIPEWIRE_PROPS").is_none() {
+        unsafe { std::env::set_var("PIPEWIRE_PROPS", STREAM_PROPS) };
+    }
+}
+
 static INIT: Once = Once::new();
 
 fn init_once() {

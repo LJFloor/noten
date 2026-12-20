@@ -68,7 +68,8 @@ Options:
 - **MIDI thread** (`src/midi_in.rs`) reads the ALSA sequencer and hands each message
   straight to FluidSynth, then queues it for the window. Drawing never delays the sound.
 - **Audio** is FluidSynth's own PipeWire driver: a period of 64 × 2 at 44.1 kHz, as in
-  qsynth's defaults for low latency.
+  qsynth's defaults for low latency. The stream is called "Noten" and has no media role, so
+  the volume you give it is kept for Noten only.
 - **Window** (`src/app.rs`, `src/view.rs`) is eframe/egui. Each frame turns the queued
   messages into bars (`src/roll.rs`) and draws them over the keyboard (`src/layout.rs`).
 - **Bindings:** FluidSynth, ALSA, PipeWire and GLib are called through a small hand-written

@@ -53,6 +53,8 @@ fn parse_args() -> Result<Args, String> {
 }
 
 fn main() {
+    // SAFETY: no other thread runs yet.
+    unsafe { noten::synth::name_audio_stream() };
     let args = match parse_args() {
         Ok(a) => a,
         Err(e) => {

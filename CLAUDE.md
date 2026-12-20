@@ -13,6 +13,9 @@ machine-specific details (paths, device names, user names) out of it.
 - The MIDI thread plays the synth **before** anything goes to the UI. Keep it that way:
   nothing on that path may wait for the window.
 - FluidSynth's PipeWire driver needs `pw_init()` first (done once in `synth.rs`).
+- The audio stream gets its name from `PIPEWIRE_PROPS` (`STREAM_PROPS` in `synth.rs`). Do not
+  give it a `media.role`: WirePlumber saves volume by role first, so the stream would share
+  its volume with other apps.
 - The synth settings match qsynth's (see `Synth::create`). Don't change them without
   asking.
 - CI (`.github/workflows/ci.yml`) runs fmt, clippy with `-D warnings`, the tests and a
